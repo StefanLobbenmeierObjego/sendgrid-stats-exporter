@@ -2,20 +2,20 @@ package main
 
 import (
 	"context"
-	"github.com/prometheus/client_golang/prometheus/collectors"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	"github.com/go-kit/log/level"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+
+	"github.com/alecthomas/kingpin/v2"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/prometheus/common/promlog"
-	"github.com/prometheus/common/promlog/flag"
+	"github.com/prometheus/common/promslog"
+	"github.com/prometheus/common/promslog/flag"
 	"github.com/prometheus/common/version"
-	"gopkg.in/alecthomas/kingpin.v2"
 )
 
 const (
@@ -60,18 +60,18 @@ var (
 )
 
 func main() {
-	promlogConfig := &promlog.Config{}
+	promlogConfig := &promslog.Config{}
 	flag.AddFlags(kingpin.CommandLine, promlogConfig)
 	kingpin.Version(version.Info())
 	kingpin.HelpFlag.Short('h')
 	kingpin.Parse()
 
-	logger := promlog.New(promlogConfig)
+	logger := promslog.New(promlogConfig)
 
-	level.Info(logger).Log("msg", "Starting", exporterName, "version", version.Info(), gitCommit)
-	level.Info(logger).Log("Build context", version.BuildContext())
+	logger.Info("msg", "Starting", exporterName, "version", version.Info(), gitCommit)
+	logger.Info("Build context", version.BuildContext())
 
-	level.Info(logger).Log("msg", "Listening on", *listenAddress)
+	logger.Info("msg", "Listening on", *listenAddress)
 
 	collector := collector(logger)
 	prometheus.MustRegister(collector)
@@ -110,7 +110,7 @@ func main() {
 
 	go func() {
 		if err := srv.ListenAndServe(); err != nil {
-			level.Error(logger).Log("err", err)
+			logger.Error("err", err)
 		}
 	}()
 
@@ -120,6 +120,6 @@ func main() {
 	defer cancel()
 
 	if err := srv.Shutdown(ctx); err != nil {
-		level.Error(logger).Log("err", err)
+		logger.Error("err", err)
 	}
 }
