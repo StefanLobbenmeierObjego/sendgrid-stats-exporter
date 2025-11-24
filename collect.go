@@ -11,6 +11,11 @@ import (
 type Collector struct {
 	logger *slog.Logger
 
+	// account metrics
+	accountType *prometheus.Desc
+	reputation  *prometheus.Desc
+
+	// statistics metrics
 	blocks           *prometheus.Desc
 	bounceDrops      *prometheus.Desc
 	bounces          *prometheus.Desc
@@ -32,6 +37,19 @@ type Collector struct {
 func collector(logger *slog.Logger) *Collector {
 	return &Collector{
 		logger: logger,
+
+		accountType: prometheus.NewDesc(
+			prometheus.BuildFQName(namespace, "", "account_type"),
+			"The type of account for this user, free or paid",
+			[]string{"user_name", "account_type"},
+			nil,
+		),
+		reputation: prometheus.NewDesc(
+			prometheus.BuildFQName(namespace, "", "reputation"),
+			"The sender reputation for this user.",
+			[]string{"user_name"},
+			nil,
+		),
 
 		blocks: prometheus.NewDesc(
 			prometheus.BuildFQName(namespace, "", "blocks"),
@@ -133,6 +151,34 @@ func collector(logger *slog.Logger) *Collector {
 }
 
 func (c *Collector) Collect(ch chan<- prometheus.Metric) {
+	c.collectAccount(ch)
+	c.collectStatistics(ch)
+}
+
+func (c *Collector) collectAccount(ch chan<- prometheus.Metric) {
+	account, err := getAccount()
+	if err != nil {
+		c.logger.Error("err", err.Error())
+		return
+	}
+
+	ch <- prometheus.MustNewConstMetric(
+		c.accountType,
+		prometheus.UntypedValue,
+		1,
+		*sendGridUserName,
+		account.Type, // send account type as label value
+	)
+
+	ch <- prometheus.MustNewConstMetric(
+		c.reputation,
+		prometheus.GaugeValue,
+		float64(account.Reputation),
+		*sendGridUserName,
+	)
+}
+
+func (c *Collector) collectStatistics(ch chan<- prometheus.Metric) {
 	var today time.Time
 
 	if *location != "" && *timeOffset != 0 {
@@ -149,7 +195,7 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 
 	statistics, err := collectByDate(queryDate, today)
 	if err != nil {
-		c.logger.Error("", err)
+		c.logger.Error("err", err)
 
 		return
 	}
