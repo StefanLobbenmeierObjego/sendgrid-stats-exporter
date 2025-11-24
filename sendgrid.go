@@ -111,11 +111,16 @@ func getAccount() (*Account, error) {
 		return nil, err
 	}
 
-	var account *Account
-	if err := json.NewDecoder(strings.NewReader(response.Body)).Decode(&account); err != nil {
-		return nil, err
+	switch response.StatusCode {
+	case http.StatusTooManyRequests:
+		return nil, fmt.Errorf("API rate limit exceeded")
+	case http.StatusOK:
+		var account *Account
+		if err := json.NewDecoder(strings.NewReader(response.Body)).Decode(&account); err != nil {
+			return nil, err
+		}
+		return account, nil
+	default:
+		return nil, fmt.Errorf("status code = %d, response = %s", response.StatusCode, response.Body)
 	}
-
-	return account, nil
-
 }
