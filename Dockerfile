@@ -1,4 +1,4 @@
-FROM golang:1.18.2 AS build
+FROM golang:1.24 AS build
 
 COPY ./ /go/src/github.com/chatwork/sendgrid-stats-exporter
 WORKDIR /go/src/github.com/chatwork/sendgrid-stats-exporter
