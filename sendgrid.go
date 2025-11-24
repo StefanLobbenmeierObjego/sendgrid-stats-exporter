@@ -3,17 +3,20 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/sendgrid/sendgrid-go"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
+
+	"github.com/sendgrid/sendgrid-go"
 )
 
 const (
-	stats_endpoint    = "https://api.sendgrid.com/v3/stats"
-	accounts_endpoint = "https://api.sendgrid.com/v3/accounts"
+	host           = "https://api.sendgrid.com"
+	stats_endpoint = "https://api.sendgrid.com/v3/stats"
+	user_account   = "/v3/user/account"
 )
 
 type Metrics struct {
@@ -42,6 +45,11 @@ type Stat struct {
 type Statistics struct {
 	Date  string  `json:"date,omitempty"`
 	Stats []*Stat `json:"stats,omitempty"`
+}
+
+type Account struct {
+	Reputation int    `json:"reputation"`
+	Type       string `json:"type"`
 }
 
 func collectByDate(timeStart time.Time, timeEnd time.Time) ([]*Statistics, error) {
@@ -95,18 +103,19 @@ func collectByDate(timeStart time.Time, timeEnd time.Time) ([]*Statistics, error
 	}
 }
 
-func getAccount() {
-	apiKey := *sendGridAPIKey
-	host := "https://api.sendgrid.com"
-	request := sendgrid.GetRequest(apiKey, "/v3/user/account", host)
+func getAccount() (*Account, error) {
+	request := sendgrid.GetRequest(*sendGridAPIKey, user_account, host)
 	request.Method = "GET"
 	response, err := sendgrid.API(request)
 	if err != nil {
-		fmt.Println(err.Error())
-		os.Exit(1)
-	} else {
-		fmt.Println(response.StatusCode)
-		fmt.Println(response.Body)
-		fmt.Println(response.Headers)
+		return nil, err
 	}
+
+	var account *Account
+	if err := json.NewDecoder(strings.NewReader(response.Body)).Decode(&account); err != nil {
+		return nil, err
+	}
+
+	return account, nil
+
 }
